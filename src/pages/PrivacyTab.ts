@@ -48,8 +48,14 @@ export class PrivacyTab {
   }
 
   async setUsesRemoteCode(uses: boolean): Promise<void> {
-    const label = uses ? 'はい、リモートコード' : 'いいえ、リモートコード';
-    await this.page.getByText(label, { exact: false }).click();
+    // ラベルは「はい、<span>リモートコード</span> を使用しています」のように入れ子。テキスト一致だと
+    // 別要素を掴んで反対側が選ばれうるため、radio の aria-labelledby 由来の名前で特定して状態を検証する。
+    const name = uses ? /^はい、\s*リモートコード/ : /^いいえ、\s*リモートコード/;
+    const radio = this.page.getByRole('radio', { name });
+    await radio.check();
+    if (!(await radio.isChecked())) {
+      throw new Error(`リモートコードのラジオを ${uses ? '「はい」' : '「いいえ」'} にできませんでした`);
+    }
   }
 
   /**

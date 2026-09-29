@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+
+# 入稿データ(config.yaml / package.zip / assets/)は拡張機能本体のリポジトリ側で管理する。
+# このリポジトリに置くのはローカル検証用のときだけなのでコミットしない。
+extensions/
+
+# 調査・デバッグ用のスクリーンショット・一時スクリプト
+*.png
+*.html
+explore*.mjs

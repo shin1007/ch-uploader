@@ -1,0 +1,34 @@
+{
+  "name": "ch-uploader",
+  "version": "1.0.0",
+  "description": "Chrome Web Store デベロッパーダッシュボードへの入稿(プライバシー設定/ストア掲載情報/パッケージアップロード)を自動化するローカルCLI",
+  "main": "src/cli.ts",
+  "type": "module",
+  "scripts": {
+    "upload": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shin1007/ch-uploader.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/shin1007/ch-uploader/issues"
+  },
+  "homepage": "https://github.com/shin1007/ch-uploader#readme",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "js-yaml": "^4.1.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.10.2",
+    "playwright": "^1.63.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

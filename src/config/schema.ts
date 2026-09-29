@@ -30,7 +30,16 @@ const PrivacySchema = z.object({
       noUseForCreditworthinessOrLending: z.literal(true),
     }),
   }),
-  privacyPolicyUrl: z.string().url(),
+  // データを収集しない場合は不要。収集する場合のみ必須(下のsuperRefine)。
+  privacyPolicyUrl: z.string().url().optional(),
+}).superRefine((privacy, ctx) => {
+  if (privacy.dataUsage.collects.length > 0 && !privacy.privacyPolicyUrl) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['privacyPolicyUrl'],
+      message: 'dataUsage.collects が空でない場合は privacyPolicyUrl が必須です',
+    });
+  }
 });
 
 const LocaleListingSchema = z.object({

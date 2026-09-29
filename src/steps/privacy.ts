@@ -23,8 +23,12 @@ export async function runPrivacyStep(page: Page, loaded: LoadedConfig): Promise<
   await tab.setDataUsageCollects(config.privacy.dataUsage.collects);
   await tab.agreeToCertifications(config.privacy.dataUsage.certifications);
 
-  logger.info('プライバシーポリシーURLを入力');
-  await tab.fillPrivacyPolicyUrl(config.privacy.privacyPolicyUrl);
+  if (config.privacy.privacyPolicyUrl) {
+    logger.info('プライバシーポリシーURLを入力');
+    await tab.fillPrivacyPolicyUrl(config.privacy.privacyPolicyUrl);
+  } else {
+    logger.info('プライバシーポリシーURL未指定のためスキップ');
+  }
 
   await dashboard.saveDraft();
 }

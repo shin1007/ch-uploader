@@ -38,14 +38,14 @@ ch-uploader のリポジトリルートは基準にならない。
 ├── package.zip                       # ビルド済みzip(unpackedディレクトリではない)
 └── assets/
     ├── icon.png                      # 必須 128x128px / 24bit PNG(アルファ可)
-    ├── promo-tile-440x280.png        # 任意 440x280 / JPEG または 24bit PNG(アルファなし)
-    ├── marquee-1400x560.png          # 任意 1400x560 / JPEG または 24bit PNG(アルファなし)
+    ├── promo-tile-440x280.png        # 任意 440x280 / JPEG(.jpg)または 24bit PNG(アルファなし)
+    ├── marquee-1400x560.png          # 任意 1400x560 / JPEG(.jpg)または 24bit PNG(アルファなし)
     └── locales/
         └── ja/                       # defaultLocale は必ず1つ用意する
             ├── description.txt       # 必須 プレーンテキスト 16,000文字以内
             └── screenshots/
-                ├── 01.png            # 必須(最低1枚・最大5枚)
-                └── 02.png            # 1280x800 または 640x400 / JPEG または 24bit PNG(アルファなし)
+                ├── 01.png            # 必須(最低1枚・最大5枚)。.jpg も可
+                └── 02.jpg            # 1280x800 または 640x400 / JPEG または 24bit PNG(アルファなし)
 ```
 
 - ファイル名・ディレクトリ名は自由。`config.yaml` 側でパスを明示的に指定する。
@@ -53,6 +53,7 @@ ch-uploader のリポジトリルートは基準にならない。
   `magick identify assets/icon.png`、無ければ Node や Python でヘッダを読むなどして確認し、
   合っていないものはユーザーに報告する(勝手にリサイズして引き伸ばさない)。
 - スクリーンショットとプロモーションタイルは **アルファチャンネルなし**。透過PNGを置くと弾かれる。
+- 画像は PNG のほか JPEG(`.jpg` / `.jpeg`)も使える(ch-uploader は拡張子で制限していない)。ファイル名の拡張子は実際の形式と一致させる。
 - `package.zip` は unpacked ディレクトリではなく、`manifest.json` を含むフォルダの**中身**を直接zip化したもの
   (zipを展開した直下に `manifest.json` が来る構造)。
 - `package.zip` / `assets/` をコミットするかはこのリポジトリの方針に従う(ビルド生成物なら `.gitignore` 可)。
@@ -96,7 +97,8 @@ privacy:
       noUseUnrelatedToSinglePurpose: true
       noUseForCreditworthinessOrLending: true
 
-  privacyPolicyUrl: "https://example.com/privacy-policy"   # 必須・URL形式
+  # URL形式。データを何も収集しない(collects が空)なら省略可。収集するなら必須。
+  privacyPolicyUrl: "https://example.com/privacy-policy"
 
 storeListing:
   category: "ショッピング"          # 下の一覧から日本語表記を完全一致でコピーする

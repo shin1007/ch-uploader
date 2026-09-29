@@ -19,9 +19,11 @@ type StepName = 'privacy' | 'storeListing' | 'package';
 const ALL_STEPS: StepName[] = ['privacy', 'storeListing', 'package'];
 
 const USAGE = [
-  '使い方: npm run upload -- <config.yaml または それを含むディレクトリのパス> [--only=privacy,storeListing,package] [--reset-screenshots]',
+  '使い方: npm run upload -- <config.yaml または それを含むディレクトリのパス> [--only=privacy,storeListing,package] [--reset-screenshots] [--close]',
   '',
   '  --reset-screenshots: スクリーンショットを差分更新せず、全削除してから入れ直す(記録とダッシュボードがずれたとき用)。',
+  '  (既定) 入力が終わってもブラウザを閉じず、ユーザーがブラウザを閉じるまでコマンドが待機する(失敗時も同様)。',
+  '  --close: 終了時にブラウザを自動で閉じる(コマンドをすぐ返したいとき用。AIエージェントからの実行など)。',
   '',
   '  入稿データ(config.yaml / package.zip / assets/)は拡張機能本体のリポジトリ側に置く。',
   '  このツールにはそのパスを渡すだけでよい。相対パスはカレントディレクトリから解決する。',
@@ -38,6 +40,8 @@ interface CliArgs {
   steps: Set<StepName>;
   /** スクリーンショットを差分更新せず、全削除→入れ直しする */
   resetScreenshots: boolean;
+  /** true なら終了時にブラウザを自動で閉じる。false(既定)ならユーザーが閉じるまで待つ */
+  closeBrowser: boolean;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -45,6 +49,7 @@ function parseArgs(argv: string[]): CliArgs {
   const positional: string[] = [];
   let requested: string[] | undefined;
   let resetScreenshots = false;
+  let closeBrowser = false;
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -59,6 +64,8 @@ function parseArgs(argv: string[]): CliArgs {
       }
     } else if (a === '--reset-screenshots') {
       resetScreenshots = true;
+    } else if (a === '--close') {
+      closeBrowser = true;
     } else if (a.startsWith('--')) {
       throw new Error(`未知のオプションです: ${a}\n\n${USAGE}`);
     } else {
@@ -82,7 +89,7 @@ function parseArgs(argv: string[]): CliArgs {
     );
   }
 
-  return { configTarget, steps: new Set(list.filter(isStep)), resetScreenshots };
+  return { configTarget, steps: new Set(list.filter(isStep)), resetScreenshots, closeBrowser };
 }
 
 async function main() {
@@ -163,7 +170,14 @@ async function main() {
     logger.printWarningSummary();
     throw err;
   } finally {
-    await context.close();
+    if (!args.closeBrowser) {
+      // Playwright が起動したブラウザは、このプロセスが終わると一緒に閉じてしまう。
+      // 開いたままにするため、ユーザーがブラウザを閉じるまでプロセスを待機させる。
+      logger.info('ブラウザを開いたままにします。確認が終わったらブラウザを閉じてください(閉じるとコマンドが終了します)。自動で閉じたい場合は --close を指定します。');
+      await new Promise<void>((resolve) => context.on('close', () => resolve()));
+    } else {
+      await context.close();
+    }
   }
 }
 

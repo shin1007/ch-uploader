@@ -6,6 +6,14 @@ import { fillByLabel, findDropzone, selectByLabel, setFileByDropzoneLabel } from
 const LOCALIZED_SCREENSHOTS_LABEL = 'ローカライズ版スクリーンショット';
 const MAX_SCREENSHOTS = 5;
 
+/**
+ * config のロケールキーは _locales のフォルダ名(zh_CN / zh_TW / pt_BR 等、アンダースコア区切り)だが、
+ * ダッシュボードの data-value と表示はハイフン区切り(zh-CN 等)。2026-09-29 実機確認。
+ */
+function toDashboardLocale(locale: string): string {
+  return locale.replace(/_/g, '-');
+}
+
 export class StoreListingTab {
   constructor(private readonly page: Page) {}
 
@@ -123,7 +131,8 @@ export class StoreListingTab {
    * 「日本語 – ja （デフォルト)」のように表示され、デフォルトはパッケージのmanifest(default_locale)で決まる。
    * config の defaultLocale がそれと食い違っていたら、設定を進める前にエラーにする。
    */
-  async assertDefaultLocale(locale: string): Promise<void> {
+  async assertDefaultLocale(configLocale: string): Promise<void> {
+    const locale = toDashboardLocale(configLocale);
     const combobox = this.page.locator('[role="combobox"]').filter({ hasText: '言語' }).first();
     const text = ((await combobox.textContent()) ?? '').replace(/\s+/g, ' ');
     if (!new RegExp(String.raw`[–-]\s*${locale}\s*[（(]デフォルト`).test(text)) {
@@ -140,7 +149,8 @@ export class StoreListingTab {
    * data-value 属性がロケールコード(en/ja/es/fr/zh-CN 等)と一致するため、
    * 表示テキスト(「日本語 – ja」等)ではなく data-value で選択する。
    */
-  async switchToLocale(locale: string): Promise<void> {
+  async switchToLocale(configLocale: string): Promise<void> {
+    const locale = toDashboardLocale(configLocale);
     const combobox = this.page.locator('[role="combobox"]').filter({ hasText: '言語' }).first();
     await combobox.click();
 

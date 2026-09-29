@@ -8,11 +8,14 @@ import type { Page, Locator } from 'playwright';
  * 注意: 実際のマークアップ構造は playwright codegen で都度検証すること
  * (CLAUDE.md「selector変更時のデバッグ」参照)。
  */
-export async function fillByLabel(page: Page, labelText: string, value: string): Promise<void> {
-  const byLabel = page.getByLabel(labelText, { exact: false });
-  if (await byLabel.count()) {
-    await byLabel.first().fill(value);
-    return;
+export async function fillByLabel(page: Page, labelText: string | RegExp, value: string): Promise<void> {
+  // 「storage」が「unlimitedStorage」に部分一致するような取り違えを避けるため、完全一致を先に試す。
+  for (const exact of [true, false]) {
+    const byLabel = page.getByLabel(labelText, { exact });
+    if (await byLabel.count()) {
+      await byLabel.first().fill(value);
+      return;
+    }
   }
 
   const container = page
@@ -24,7 +27,11 @@ export async function fillByLabel(page: Page, labelText: string, value: string):
   await field.fill(value);
 }
 
-export async function selectByLabel(page: Page, labelText: string, optionText: string): Promise<void> {
+/**
+ * optionValue を渡すと、表示テキストではなく option の data-value で選択する。
+ * 実機確認: 表示テキスト(内側のspan)をクリックすると親の li[role=option] にクリックを横取りされる。
+ */
+export async function selectByLabel(page: Page, labelText: string, optionText: string, optionValue?: string): Promise<void> {
   const byLabel = page.getByLabel(labelText, { exact: false });
   const select = (await byLabel.count()) ? byLabel.first() : page
     .locator('div,section')
@@ -33,6 +40,10 @@ export async function selectByLabel(page: Page, labelText: string, optionText: s
     .first();
 
   await select.click();
+  if (optionValue) {
+    await page.locator(`[role="option"][data-value="${optionValue}"]`).click();
+    return;
+  }
   await page.getByText(optionText, { exact: true }).click();
 }
 
@@ -40,11 +51,18 @@ export async function selectByLabel(page: Page, labelText: string, optionText: s
  * 「ここに画像をドロップ」等のドロップゾーン配下に隠れている `<input type="file">` を探して
  * ファイルパスを直接セットする。ドラッグ&ドロップの実イベントを模倣する必要はない。
  */
-export async function setFileByDropzoneLabel(page: Page, labelText: string, filePath: string): Promise<void> {
-  const dropzone = page
+export function findDropzone(page: Page, labelText: string | RegExp): Locator {
+  return page
     .locator('div,section')
     .filter({ hasText: labelText })
+    .filter({ has: page.locator('input[type="file"]') })
     .last();
+}
+
+export async function setFileByDropzoneLabel(page: Page, labelText: string | RegExp, filePath: string): Promise<void> {
+  // 実機確認: 見出しテキストは入力欄の数階層上のdivにあり、見出しだけを含む最内のdivには <input> が無い。
+  // 「見出しを含み、かつ file input も含む」div のうち文書順で最後(=最も内側)のものを使う。
+  const dropzone = findDropzone(page, labelText);
   const input = dropzone.locator('input[type="file"]').first();
   await input.setInputFiles(filePath);
 }
@@ -63,11 +81,17 @@ export async function clickFileSelectButton(page: Page, filePath: string): Promi
 }
 
 export async function checkByLabel(page: Page, labelText: string, checked = true): Promise<void> {
-  const checkbox = page
-    .locator('label,div')
-    .filter({ hasText: labelText })
-    .locator('input[type="checkbox"], [role="checkbox"]')
-    .first();
+  // 祖先のdivまで hasText にヒットするため、div経由で .first() を取ると
+  // 最も外側のコンテナ内の「最初のチェックボックス」を掴んでしまう。
+  // アクセシブルネームで直接特定し、無ければ入れ子にならない label 要素に限定する。
+  const byRole = page.getByRole('checkbox', { name: labelText, exact: false });
+  const checkbox = (await byRole.count())
+    ? byRole.first()
+    : page
+        .locator('label')
+        .filter({ hasText: labelText })
+        .locator('input[type="checkbox"], [role="checkbox"]')
+        .first();
   const isChecked = await checkbox.isChecked().catch(() => null);
   if (isChecked === checked) return;
   await checkbox.click();

@@ -27,7 +27,9 @@ export async function runPrivacyStep(page: Page, loaded: LoadedConfig): Promise<
     logger.info('プライバシーポリシーURLを入力');
     await tab.fillPrivacyPolicyUrl(config.privacy.privacyPolicyUrl);
   } else {
-    logger.info('プライバシーポリシーURL未指定のためスキップ');
+    // 未指定なら既存値も消して config と同じ状態(空)にする
+    logger.info('プライバシーポリシーURL未指定のため空にする');
+    await tab.fillPrivacyPolicyUrl('');
   }
 
   await dashboard.saveDraft();

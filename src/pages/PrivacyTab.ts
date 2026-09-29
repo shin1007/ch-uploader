@@ -4,9 +4,12 @@ import { checkByLabel, fillByLabel } from './fieldHelpers.js';
 
 /**
  * データ使用カテゴリ → 実UI上のラベル文字列。
- * 確認済みのものだけをマッピングしている。未確認カテゴリはCLAUDE.md「未確定事項」参照。
+ * 2026-09-29 に実機のチェックボックス9種すべてのラベルを確認済み。
  */
-const DATA_USAGE_LABELS: Partial<Record<ExtensionConfig['privacy']['dataUsage']['collects'][number], string>> = {
+const DATA_USAGE_LABELS: Record<ExtensionConfig['privacy']['dataUsage']['collects'][number], string> = {
+  personallyIdentifiableInfo: '個人を特定できる情報',
+  healthInfo: '健康に関する情報',
+  financialAndPaymentInfo: '財務状況や支払いに関する情報',
   authenticationInfo: '認証に関する情報',
   personalCommunications: '個人的コミュニケーション',
   location: '位置情報',
@@ -43,15 +46,13 @@ export class PrivacyTab {
     await this.page.getByText(label, { exact: false }).click();
   }
 
+  /**
+   * 全カテゴリについて「collects に含まれれば ON、含まれなければ OFF」に揃える。
+   * config から外したカテゴリのチェックも外れる(再実行で config と同じ状態に収束する)。
+   */
   async setDataUsageCollects(collects: ExtensionConfig['privacy']['dataUsage']['collects']): Promise<void> {
-    for (const category of collects) {
-      const label = DATA_USAGE_LABELS[category];
-      if (!label) {
-        throw new Error(
-          `データ使用カテゴリ "${category}" のUIラベルが未確認です。実際のダッシュボードで確認してから src/pages/PrivacyTab.ts の DATA_USAGE_LABELS に追加してください。`,
-        );
-      }
-      await checkByLabel(this.page, label, true);
+    for (const [category, label] of Object.entries(DATA_USAGE_LABELS)) {
+      await checkByLabel(this.page, label, (collects as string[]).includes(category));
     }
   }
 

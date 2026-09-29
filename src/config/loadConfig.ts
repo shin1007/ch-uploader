@@ -58,12 +58,18 @@ export function resolveAssetPath(loaded: LoadedConfig, relativePath: string): st
  * 書き戻し先は拡張機能リポジトリ側の config.yaml (LoadedConfig.configPath) であり、
  * この値はその拡張機能リポジトリでバージョン管理してもらう想定。
  * 既にextensionIdが書かれている場合は何もしない(手動編集を上書きしない)。
- * YAMLの再ダンプはコメント・整形が失われるため使わず、先頭に1行追記するだけに留める。
+ * YAMLの再ダンプはコメント・整形が失われるため使わず、1行追記するだけに留める
+ * (先頭が `---` のドキュメント開始行なら、その直後に挿入する)。
  */
 export function persistExtensionId(configPath: string, extensionId: string): void {
   const raw = readFileSync(configPath, 'utf-8');
   if (/^extensionId:/m.test(raw)) {
     return;
   }
-  writeFileSync(configPath, `extensionId: "${extensionId}"\n${raw}`, 'utf-8');
+  const line = `extensionId: "${extensionId}"`;
+  const withMarker = raw.match(/^(﻿?---[ \t]*\r?\n)/);
+  const updated = withMarker
+    ? withMarker[1] + line + '\n' + raw.slice(withMarker[1].length)
+    : `${line}\n${raw}`;
+  writeFileSync(configPath, updated, 'utf-8');
 }

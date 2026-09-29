@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "upload": "tsx src/cli.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\""
   },
   "repository": {
     "type": "git",

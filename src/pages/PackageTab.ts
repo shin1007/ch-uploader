@@ -19,9 +19,9 @@ export class PackageTab {
   async uploadPackage(zipPath: string): Promise<void> {
     await this.page.getByText('新しいパッケージをアップロード', { exact: false }).click();
     await this.page.waitForTimeout(1000);
-    await clickFileSelectButton(this.page, zipPath);
-
+    // 小さいzipだとファイル選択直後に遷移が終わりうるため、URLは選択前に控える。
     const startUrl = this.page.url();
+    await clickFileSelectButton(this.page, zipPath);
     const errorHeading = this.page.locator('h4', { hasText: 'アップロード中に問題が発生しました' });
 
     await Promise.race([

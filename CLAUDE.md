@@ -29,7 +29,7 @@ ch-uploader/
 ├── CLAUDE.md                    # このファイル
 ├── package.json
 ├── tsconfig.json
-├── .env.example                 # PROFILE_DIR など環境変数のサンプル
+├── .env.example                 # BROWSER_PROFILE_DIR / BROWSER_EXECUTABLE_PATH など環境変数のサンプル
 ├── bin/
 │   ├── ch-upload.cmd            # 外部リポジトリのAIエージェントが直接叩けるランチャー(cwd非依存・ASCIIのみ)
 │   └── ch-upload.sh             # 同上(bash/WSL用)
@@ -37,7 +37,9 @@ ch-uploader/
 │   ├── cli.ts                   # エントリポイント。`npm run upload -- <入稿データのパス>` 等
 │   ├── config/
 │   │   ├── schema.ts            # zodによる設定ファイルのスキーマ定義・バリデーション
-│   │   └── loadConfig.ts        # 外部パスで渡された config.yaml の読み込み・パス解決
+│   │   ├── loadConfig.ts        # 外部パスで渡された config.yaml の読み込み・パス解決
+│   │   ├── uploadState.ts       # 前回アップロードしたスクリーンショットのハッシュ記録と差分計画(.ch-uploader-state.json)
+│   │   └── preflight.ts         # ブラウザ起動前のローカル検証(ファイル存在・画像サイズ/アルファ・説明文長)
 │   ├── browser/
 │   │   ├── launch.ts            # launchPersistentContext のラッパー、profile dir管理
 │   │   └── ensureLoggedIn.ts    # ログイン状態チェック。未ログインならユーザーに手動ログインを促して待機
@@ -51,13 +53,15 @@ ch-uploader/
 │   │   ├── StoreListingTab.ts
 │   │   └── PackageTab.ts
 │   └── utils/
+│       ├── imageInfo.ts         # PNG/JPEGヘッダからサイズ・アルファ有無を読む(preflight用)
 │       ├── logger.ts
 │       └── retry.ts             # ダッシュボードの遅延読み込み・保存ボタン待機などのリトライ処理
 ├── extensions/                  # ローカル検証用の置き場のみ(.gitignore対象)。通常の入稿データは外部リポジトリ側
 ├── docs/
 │   └── AGENT_INPUT_SPEC.md       # 「使う側」のAIエージェント向け:入稿データの準備方法(拡張機能リポジトリにコピーして配る用)
 └── tests/
-    └── steps/                    # 各stepsに対するE2Eテスト(実際のダッシュボードに対してドライラン)
+    ├── config/                   # schema / loadConfig / preflight の単体テスト(`npm test`、ダッシュボード不要)
+    └── utils/                    # imageInfo の単体テスト
 ```
 
 ## 入稿データの所在(拡張機能本体は別リポジトリ)
@@ -89,13 +93,17 @@ privacy:
   permissionJustifications:
     activeTab: "このタブ操作権限が必要な理由"
     storage: "..."
+  usesRemoteCode: false
   dataUsage:
-    collects: ["personallyIdentifiableInfo"]
+    collects: ["userActivity"]      # 収集しなければ []
     certifications:
-      - "does not sell user data"
+      noSellingToThirdParties: true
+      noUseUnrelatedToSinglePurpose: true
+      noUseForCreditworthinessOrLending: true
+  privacyPolicyUrl: "https://example.com/privacy"   # collects が空なら省略可
 
 storeListing:
-  category: "Developer Tools"
+  category: "デベロッパー ツール"   # 日本語UI表記を完全一致で指定
   defaultLocale: "ja"
   icon: "assets/icon.png"
   promoTileSmall: "assets/promo-tile-440x280.png"
@@ -103,10 +111,10 @@ storeListing:
   locales:
     ja:
       description: "assets/locales/ja/description.txt"
-      screenshots: "assets/locales/ja/screenshots"
+      screenshots: ["assets/locales/ja/screenshots/01.png"]   # 1〜5枚
     en:
       description: "assets/locales/en/description.txt"
-      screenshots: "assets/locales/en/screenshots"
+      screenshots: ["assets/locales/en/screenshots/01.png"]
 
 package:
   zip: "package.zip"
@@ -115,8 +123,20 @@ package:
 ## エージェント向けの実装方針
 
 - **セレクタはPage Objectに閉じ込める**: ダッシュボードのDOM変更に備え、`src/pages/*.ts` 以外でCSS/XPathセレクタを直書きしない。
-- **各stepは冪等**: 既に入力済みの値と一致する場合はスキップ。途中失敗しても再実行で先に進められるようにする。
-- **ログイン・認証情報は保存しない**: Playwrightの永続プロファイル(`PROFILE_DIR`環境変数で指定)にブラウザ側のCookieとして保持させ、パスワード等をコード・設定ファイルに書かない。
+- **各stepは冪等(config と同じ状態に収束させる)**: テキスト・ファイルは上書き、データ使用の収集カテゴリは config に無いものはチェックを外す、
+  ローカライズ版スクリーンショットは**差分更新**する。ダッシュボードに画像の日付等の識別情報が無いため、前回アップロードした
+  画像の内容ハッシュ(SHA-256)を入稿データ側の `.ch-uploader-state.json`(`src/config/uploadState.ts`)に記録し、
+  config との先頭からの一致数だけ残して、食い違った位置以降を削除(確認ダイアログの「削除」を押す)→追加する(順序変更も同じ扱い)。
+  記録が無い・記録の枚数とダッシュボードの枚数が違う・`--reset-screenshots` 指定のときは全削除→入れ直しにフォールバック。
+  更新日時ではなくハッシュを使うのは、git checkout やコピーで mtime が変わるため。
+  記録はダッシュボードを触る前に「不明」へ戻し、下書き保存の成功後にだけ書き込む(途中失敗時に古い記録を信じないため)。
+  保存は「アイテムが保存されました。」トーストを確認し、確認できなければ失敗として終了する。ボタンが無効なら警告ログを出してスキップ。
+  プライバシーポリシーURLは config 未指定なら既存値を消して空にする。成人向けコンテンツは config 未指定ならオフに揃える(値が変わるときは警告)。
+- **うまく動かなかった部分は利用者に必ず伝える**: `logger.warn` は実行中に蓄積され、終了時に「要確認」として再掲される(処理は完了扱い・終了コード0)。
+  実行ログは `logs/run-<日時>.log`(直近30件、`.gitignore` 対象)に毎回残り、失敗時は同じ `logs/` に失敗時点の画面(PNG)とDOM(HTML)も保存してパスを表示する。
+  実機でうまくいかなかったときは、まずこの `logs/` を見てセレクタ等を直す。UI依存部分でスキップ・フォールバック・値の上書きをするときは、
+  `logger.info` ではなく `logger.warn` を使うこと。
+- **ログイン・認証情報は保存しない**: Playwrightの永続プロファイル(`BROWSER_PROFILE_DIR`環境変数で指定)にブラウザ側のCookieとして保持させ、パスワード等をコード・設定ファイルに書かない。
 - **ツール自動実行は「下書き保存」のみ**: 各タブで入力完了後は「下書きとして保存する」ボタン（`Save as draft`）を自動クリックして変更を保存する。「審査のため送信」（`Submit for review`）ボタンはツールで一切実行しない — 拡張機能を公開審査に進める際はユーザーがダッシュボード上で手動クリックする。
 - **selector変更時のデバッグ**: `npx playwright codegen https://chrome.google.com/webstore/devconsole` で実際の操作を記録し、Page Objectに反映する運用を想定。
 - **秘匿情報の扱い**: `.env` と `extensions/`(ローカル検証用の入稿データ置き場)はこのリポジトリにコミットしない。拡張機能側リポジトリでは `config.yaml` のテキスト項目をバージョン管理してよい。
@@ -159,7 +179,10 @@ Playwrightで実際のBraveプロファイルに接続し、既存アイテム�
    - 「プロモーション タイル(小)」440x280 キャンバス、ドラッグ&ドロップ
    - 「マーキー プロモーション タイル」1400x560 キャンバス、ドラッグ&ドロップ
 6. **ローカライズ版アセット**: 「編集中の言語」コンボボックスで言語を切り替え、各言語の説明文・スクリーンショットを設定する(実装済み。詳細は下記「ロケール切り替えUI」セクション参照)
-7. その他: ウェブサイトURL、ホームページURL、サポートURL、成人向けコンテンツトグル、Google アナリティクス連携、アイテムサポート公開設定
+7. その他: 「公式 URL」(確認済みサイトを選ぶコンボボックス。任意URLは入力不可・ツール対象外)、「ホームページ URL」(入力欄。config の `homepageUrl` / 旧キー `websiteUrl`)、「サポート URL」、「成人向けコンテンツ」(`role="switch"`)、Google アナリティクス連携、アイテムサポート公開設定
+   - デフォルト言語を選ぶ独立したセレクトは無い。「言語」コンボボックスに「日本語 – ja （デフォルト）」と表示され、manifest の `default_locale` で決まる。config の `defaultLocale`(未指定は `ja`)は不一致検知と処理順にのみ使う。
+   - 各ドロップゾーンの見出しは入力欄の数階層上にあり、`<input type="file">` は1枚ずつ(`multiple=false`、`.png,.jpg,.jpeg`)。小タイルの見出しは「プロモーション タイル（小）」(全角括弧)。
+   - カテゴリの選択肢は表示テキストのspanをクリックすると親の `li[role=option]` に横取りされるため、`data-value`(`CATEGORY_*`)で選ぶ。
 
 ### パッケージタブ
 

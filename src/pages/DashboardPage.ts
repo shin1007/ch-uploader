@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import { clickFileSelectButton } from './fieldHelpers.js';
+import { logger } from '../utils/logger.js';
 
 const DEVCONSOLE_URL = 'https://chrome.google.com/webstore/devconsole';
 const ITEM_EDIT_URL_PATTERN = /\/devconsole\/([^/]+)\/([^/]+)\/edit/;
@@ -79,9 +80,37 @@ export class DashboardPage {
     await this.page.waitForTimeout(1500);
   }
 
-  async saveDraft(): Promise<void> {
-    await this.page.getByText('下書きとして保存する', { exact: false }).click();
-    await this.page.waitForTimeout(1500);
+  /**
+   * 「下書きとして保存する」を押し、保存の成否まで確認する。
+   * 実機確認(2026-09-29): 押すと「アイテムを保存しています...」→「アイテムが保存されました。」のトーストが出る
+   * (ボタンは保存中のみ disabled。変更が無くても押せて、その場合も成功トーストが出る)。
+   * 保存完了のトーストが確認できなければ失敗として例外にする。
+   */
+  async saveDraft(): Promise<'saved' | 'skipped'> {
+    const button = this.page.getByRole('button', { name: '下書きとして保存する' });
+    if (await button.isDisabled()) {
+      logger.warn('「下書きとして保存する」が無効のため、保存をスキップしました(変更が無い可能性があります)。');
+      return 'skipped';
+    }
+
+    const saving = this.page.getByText('アイテムを保存しています', { exact: false });
+    const saved = this.page.getByText('アイテムが保存されました', { exact: false });
+
+    await button.click();
+    // 前回の「保存されました」トーストが残っていても誤検知しないよう、保存中表示が消えるまで待ってから判定する。
+    await saving.first().waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
+    await saving.first().waitFor({ state: 'hidden', timeout: 60_000 });
+
+    try {
+      await saved.first().waitFor({ state: 'visible', timeout: 10_000 });
+    } catch {
+      const alerts = await this.page
+        .locator('[role="alert"]')
+        .allInnerTexts()
+        .catch(() => [] as string[]);
+      throw new Error(`下書き保存の完了を確認できませんでした。画面のメッセージ: ${alerts.join(' / ') || '(なし)'}`);
+    }
+    return 'saved';
   }
 
   // 「審査のため送信」(Submit for review)は不可逆な公開操作なので、このツールでは実装しない。

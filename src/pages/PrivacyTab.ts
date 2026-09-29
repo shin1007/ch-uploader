@@ -24,6 +24,9 @@ const CERTIFICATION_LABELS = {
   noUseForCreditworthinessOrLending: '信用力を判断する目的または融資目的でユーザーデータを使用または転送しません',
 } as const;
 
+const HOST_PERMISSION_KEY = 'host permission';
+const HOST_PERMISSION_LABEL = 'ホスト権限';
+
 export class PrivacyTab {
   constructor(private readonly page: Page) {}
 
@@ -33,11 +36,14 @@ export class PrivacyTab {
 
   /**
    * key は manifest.json の permissions / host_permissions の値と一致させる想定。
-   * ラベルは「<permission名> が必要な理由」という命名規則(実機で storage / host permission で確認済み)。
+   * ラベルは「<permission名> が必要な理由」という命名規則。ただし host_permissions 分だけは
+   * 日本語UIで「ホスト権限 が必要な理由」と表示される(2026-09-29 実機で確認)ため、
+   * config 上のキー "host permission" をその表記に読み替える。
    */
   async fillPermissionJustifications(justifications: Record<string, string>): Promise<void> {
     for (const [permission, reason] of Object.entries(justifications)) {
-      await fillByLabel(this.page, `${permission} が必要な理由`, reason);
+      const name = permission === HOST_PERMISSION_KEY ? HOST_PERMISSION_LABEL : permission;
+      await fillByLabel(this.page, `${name} が必要な理由`, reason);
     }
   }
 

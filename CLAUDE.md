@@ -30,6 +30,9 @@ ch-uploader/
 ├── package.json
 ├── tsconfig.json
 ├── .env.example                 # PROFILE_DIR など環境変数のサンプル
+├── bin/
+│   ├── ch-upload.cmd            # 外部リポジトリのAIエージェントが直接叩けるランチャー(cwd非依存・ASCIIのみ)
+│   └── ch-upload.sh             # 同上(bash/WSL用)
 ├── src/
 │   ├── cli.ts                   # エントリポイント。`npm run upload -- <入稿データのパス>` 等
 │   ├── config/
@@ -52,7 +55,7 @@ ch-uploader/
 │       └── retry.ts             # ダッシュボードの遅延読み込み・保存ボタン待機などのリトライ処理
 ├── extensions/                  # ローカル検証用の置き場のみ(.gitignore対象)。通常の入稿データは外部リポジトリ側
 ├── docs/
-│   └── AGENT_INPUT_SPEC.md       # このツールを「使う側」のAIエージェント向け:入稿データの準備方法
+│   └── AGENT_INPUT_SPEC.md       # 「使う側」のAIエージェント向け:入稿データの準備方法(拡張機能リポジトリにコピーして配る用)
 └── tests/
     └── steps/                    # 各stepsに対するE2Eテスト(実際のダッシュボードに対してドライラン)
 ```

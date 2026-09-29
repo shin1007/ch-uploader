@@ -13,11 +13,31 @@ export const STATE_FILE_NAME = '.ch-uploader-state.json';
 export interface UploadState {
   version: 1;
   /** extensionId → ロケール → スクリーンショットのハッシュ(ダッシュボード上の並び順) */
-  items: Record<string, { screenshots: Record<string, string[]> }>;
+  items: Record<string, ItemState>;
+}
+
+export interface FieldRecord {
+  /** 最後に反映した内容のハッシュ */
+  hash: string;
+  /** 内容が変わった(または初めて反映した)日時。ISO 8601 */
+  appliedAt: string;
+}
+
+export interface ItemState {
+  screenshots: Record<string, string[]>;
+  /**
+   * 項目キー(例: `privacy.singlePurpose` / `storeListing.locale.ja.description`)→ 最後に反映した内容の記録。
+   * 古い記録ファイルには無いので省略可。
+   */
+  fields?: Record<string, FieldRecord>;
 }
 
 export function hashFile(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+export function hashString(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
 }
 
 export function loadState(baseDir: string): UploadState {
@@ -76,4 +96,32 @@ export function planScreenshotSync(
   while (keep < known.length && keep < desired.length && known[keep] === desired[keep]) keep++;
   if (keep === known.length && keep === desired.length) return { mode: 'skip' };
   return { mode: 'incremental', keep };
+}
+
+export type FieldStatus = 'new' | 'changed' | 'unchanged';
+
+/**
+ * 反映に成功した項目の内容ハッシュを記録する。内容が前回と同じなら appliedAt は据え置く
+ * (再実行しても日時が動かず、入稿データ側リポジトリの差分ノイズにならない)。
+ * ダッシュボードに実際に反映(下書き保存の成功)が確認できた後にだけ呼ぶこと。
+ */
+export function applyFieldRecords(
+  state: UploadState,
+  extensionId: string,
+  entries: Readonly<Record<string, string>>,
+  now: Date = new Date(),
+): Record<string, FieldStatus> {
+  const item = (state.items[extensionId] ??= { screenshots: {} });
+  const fields = (item.fields ??= {});
+  const result: Record<string, FieldStatus> = {};
+  for (const [key, hash] of Object.entries(entries)) {
+    const prev = fields[key];
+    if (prev && prev.hash === hash) {
+      result[key] = 'unchanged';
+      continue;
+    }
+    fields[key] = { hash, appliedAt: now.toISOString() };
+    result[key] = prev ? 'changed' : 'new';
+  }
+  return result;
 }

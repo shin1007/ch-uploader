@@ -1,8 +1,10 @@
 import type { Page } from 'playwright';
 import type { LoadedConfig } from '../config/loadConfig.js';
 import { DashboardPage } from '../pages/DashboardPage.js';
+import { hashString } from '../config/uploadState.js';
 import { PrivacyTab } from '../pages/PrivacyTab.js';
 import { logger } from '../utils/logger.js';
+import { recordAppliedFields } from './recordFields.js';
 
 export async function runPrivacyStep(page: Page, loaded: LoadedConfig): Promise<void> {
   const { config } = loaded;
@@ -32,5 +34,22 @@ export async function runPrivacyStep(page: Page, loaded: LoadedConfig): Promise<
     await tab.fillPrivacyPolicyUrl('');
   }
 
-  await dashboard.saveDraft();
+  const result = await dashboard.saveDraft();
+  if (result !== 'saved') {
+    logger.warn('下書き保存がスキップされたため、プライバシー項目の反映日時を記録しませんでした。');
+    return;
+  }
+  const { privacy } = config;
+  const entries: Record<string, string> = {
+    'privacy.singlePurpose': hashString(privacy.singlePurpose),
+    'privacy.usesRemoteCode': hashString(String(privacy.usesRemoteCode)),
+    'privacy.dataUsage': hashString(
+      JSON.stringify({ collects: [...privacy.dataUsage.collects].sort(), certifications: privacy.dataUsage.certifications }),
+    ),
+    'privacy.privacyPolicyUrl': hashString(privacy.privacyPolicyUrl ?? ''),
+  };
+  for (const [permission, reason] of Object.entries(privacy.permissionJustifications)) {
+    entries[`privacy.permission.${permission}`] = hashString(reason);
+  }
+  recordAppliedFields(loaded, 'プライバシー', entries);
 }

@@ -38,7 +38,7 @@ ch-uploader/
 │   ├── config/
 │   │   ├── schema.ts            # zodによる設定ファイルのスキーマ定義・バリデーション
 │   │   ├── loadConfig.ts        # 外部パスで渡された config.yaml の読み込み・パス解決
-│   │   ├── uploadState.ts       # 前回アップロードしたスクリーンショットのハッシュ記録と差分計画(.ch-uploader-state.json)
+│   │   ├── uploadState.ts       # 前回アップロードしたスクリーンショットのハッシュ記録と差分計画、項目ごとの反映日時(appliedAt)の記録(.ch-uploader-state.json)
 │   │   └── preflight.ts         # ブラウザ起動前のローカル検証(ファイル存在・画像サイズ/アルファ・説明文長)
 │   ├── browser/
 │   │   ├── launch.ts            # launchPersistentContext のラッパー、profile dir管理

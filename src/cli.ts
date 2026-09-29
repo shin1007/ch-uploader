@@ -9,7 +9,7 @@ import { ensureLoggedIn } from './browser/ensureLoggedIn.js';
 import { DashboardPage } from './pages/DashboardPage.js';
 import { runPrivacyStep } from './steps/privacy.js';
 import { runStoreListingStep } from './steps/storeListing.js';
-import { runPackageUploadStep } from './steps/packageUpload.js';
+import { recordPackageApplied, runPackageUploadStep } from './steps/packageUpload.js';
 import { logger } from './utils/logger.js';
 
 /** 実行ログ・失敗時のスクリーンショット/DOMの保存先。ch-uploader リポジトリ直下の logs/(.gitignore 対象) */
@@ -123,6 +123,7 @@ async function main() {
       logger.info(`新規アイテムを作成しました (extensionId=${extensionId})。${loaded.configPath} に書き戻しました。`);
       // 作成時にパッケージは既にアップロード済みなので、このまま実行するpackageステップはスキップする
       args.steps.delete('package');
+      recordPackageApplied(loaded);
     } else {
       await dashboard.openItemById(loaded.config.extensionId);
     }

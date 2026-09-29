@@ -6,6 +6,7 @@ import {
   clearScreenshotHashes,
   getScreenshotHashes,
   hashFile,
+  hashString,
   loadState,
   planScreenshotSync,
   saveState,
@@ -15,10 +16,34 @@ import {
 import { DashboardPage } from '../pages/DashboardPage.js';
 import { StoreListingTab } from '../pages/StoreListingTab.js';
 import { logger } from '../utils/logger.js';
+import { recordAppliedFields } from './recordFields.js';
 
 export interface StoreListingOptions {
   /** true なら前回の記録を無視して、スクリーンショットを全削除→入れ直しする */
   resetScreenshots?: boolean;
+}
+
+/** 項目キー → 反映した内容のハッシュ。ファイルはファイル内容、テキストは文字列のハッシュ。 */
+function collectFieldHashes(loaded: LoadedConfig): Record<string, string> {
+  const sl = loaded.config.storeListing;
+  const entries: Record<string, string> = {
+    'storeListing.category': hashString(sl.category),
+    'storeListing.icon': hashFile(resolveAssetPath(loaded, sl.icon)),
+    'storeListing.adultContent': hashString(String(sl.adultContent)),
+  };
+  if (sl.promoVideoUrl) entries['storeListing.promoVideoUrl'] = hashString(sl.promoVideoUrl);
+  if (sl.promoTileSmall) entries['storeListing.promoTileSmall'] = hashFile(resolveAssetPath(loaded, sl.promoTileSmall));
+  if (sl.marqueeTile) entries['storeListing.marqueeTile'] = hashFile(resolveAssetPath(loaded, sl.marqueeTile));
+  const homepageUrl = sl.homepageUrl ?? sl.websiteUrl;
+  if (homepageUrl) entries['storeListing.homepageUrl'] = hashString(homepageUrl);
+  if (sl.supportUrl) entries['storeListing.supportUrl'] = hashString(sl.supportUrl);
+  for (const [locale, listing] of Object.entries(sl.locales)) {
+    entries[`storeListing.locale.${locale}.description`] = hashFile(resolveAssetPath(loaded, listing.description));
+    entries[`storeListing.locale.${locale}.screenshots`] = hashString(
+      listing.screenshots.map((p) => hashFile(resolveAssetPath(loaded, p))).join(','),
+    );
+  }
+  return entries;
 }
 
 export async function runStoreListingStep(
@@ -100,8 +125,12 @@ export async function runStoreListingStep(
     // 保存まで成功した内容だけを「ダッシュボード上の現状」として記録する
     for (const [locale, hashes] of pendingRecords) setScreenshotHashes(state, extensionId, locale, hashes);
     saveState(loaded.baseDir, state);
-  } else if (pendingRecords.size > 0) {
-    logger.warn('下書き保存がスキップされたため、スクリーンショットの記録を更新しませんでした。次回は全置換になります。');
+    recordAppliedFields(loaded, 'ストアの掲載情報', collectFieldHashes(loaded));
+  } else {
+    if (pendingRecords.size > 0) {
+      logger.warn('下書き保存がスキップされたため、スクリーンショットの記録を更新しませんでした。次回は全置換になります。');
+    }
+    logger.warn('下書き保存がスキップされたため、ストアの掲載情報の反映日時を記録しませんでした。');
   }
 
   /**

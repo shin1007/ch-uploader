@@ -58,9 +58,22 @@ function assertBrowserNotRunning(executablePath: string): void {
 export async function launchBrowser(config: BrowserConfig): Promise<BrowserContext> {
   assertBrowserNotRunning(config.executablePath);
 
-  return chromium.launchPersistentContext(config.userDataDir, {
-    executablePath: config.executablePath,
-    headless: config.headless ?? false,
-    viewport: { width: 1400, height: 1000 },
-  });
+  const t0 = Date.now();
+  console.log(`[launch] ブラウザ起動開始 (タイムアウト60秒): ${config.executablePath}`);
+  const ticker = setInterval(
+    () => console.log(`[launch] 接続待ち ${Math.round((Date.now() - t0) / 1000)}秒経過`),
+    10_000,
+  );
+  try {
+    const ctx = await chromium.launchPersistentContext(config.userDataDir, {
+      executablePath: config.executablePath,
+      headless: config.headless ?? false,
+      viewport: { width: 1400, height: 1000 },
+      timeout: 60_000,
+    });
+    console.log(`[launch] 接続完了 ${Date.now() - t0}ms`);
+    return ctx;
+  } finally {
+    clearInterval(ticker);
+  }
 }

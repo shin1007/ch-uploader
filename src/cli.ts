@@ -151,6 +151,16 @@ async function main() {
     // 「審査のため送信」はツールでは実行しない — 公開審査に進めるのはユーザーの手動操作。
     logger.info('入力完了(下書き保存のみ)。審査に出す場合はダッシュボードで「審査のため送信」を手動クリックしてください。');
     logger.printWarningSummary();
+    if (!args.closeBrowser) {
+      // クリックはしない。ボタンが画面内に見える位置までスクロールするだけ。
+      try {
+        const submit = page.getByRole('button', { name: /審査のため送信|Submit for review/ }).first();
+        await submit.scrollIntoViewIfNeeded({ timeout: 10_000 });
+        logger.info('「審査のため送信」ボタンを画面内に表示しました(クリックはしていません)。');
+      } catch {
+        logger.warn('「審査のため送信」ボタンが見つからなかったため、スクロールしませんでした。');
+      }
+    }
   } catch (err) {
     // UI変更などで失敗したとき、どの画面で止まったか・DOMがどうなっていたかを、ログと同じ logs/ に残す
     // (セレクタ修正の手がかりにする。実データを含むので logs/ は .gitignore 対象)

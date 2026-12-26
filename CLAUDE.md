@@ -138,6 +138,7 @@ package:
   `logger.info` ではなく `logger.warn` を使うこと。
 - **ログイン・認証情報は保存しない**: Playwrightの永続プロファイル(`BROWSER_PROFILE_DIR`環境変数で指定)にブラウザ側のCookieとして保持させ、パスワード等をコード・設定ファイルに書かない。
 - **ツール自動実行は「下書き保存」のみ**: 各タブで入力完了後は「下書きとして保存する」ボタン（`Save as draft`）を自動クリックして変更を保存する。「審査のため送信」（`Submit for review`）ボタンはツールで一切実行しない — 拡張機能を公開審査に進める際はユーザーがダッシュボード上で手動クリックする。
+- **入稿後に画面(ブラウザ)を閉じないのが仕様**: ユーザーが目視確認して閉じるまで開いたままにする。エージェントからの実行でも `--close` は付けず、バックグラウンドで起動する(詳細は `docs/AGENT_INPUT_SPEC.md`)。
 - **selector変更時のデバッグ**: `npx playwright codegen https://chrome.google.com/webstore/devconsole` で実際の操作を記録し、Page Objectに反映する運用を想定。
 - **秘匿情報の扱い**: `.env` と `extensions/`(ローカル検証用の入稿データ置き場)はこのリポジトリにコミットしない。拡張機能側リポジトリでは `config.yaml` のテキスト項目をバージョン管理してよい。
 
